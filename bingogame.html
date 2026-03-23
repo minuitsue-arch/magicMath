@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bingo 抽獎系統 - 老師完整版</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/vue@3"></script>
+
+    <style type="text/css">
+        /* 彩球樣式 (148頁) */
+        .bingoBall {
+            height: 90px;
+            width: 90px;
+            float: left;
+            display: block;
+            font-family: Verdana, Geneva, Arial, Helvetica, sans-serif;
+            text-align: center;
+            background-image: url('ball.gif'); /* 黃色圓球圖檔 */
+            background-size: cover;
+            color: #C03;
+            font-weight: bold;
+            line-height: 80px; /* 使數字垂直置中 */
+            font-size: 50px;
+            cursor: pointer;
+        }
+
+        /* 右側控制面板樣式 (148頁) */
+        #bingoSetting {
+            background-image: url('side01.png'); /* 木紋/裝飾背景圖 */
+            background-repeat: no-repeat;
+            text-align: center;
+            background-position: 10px 5px;
+            padding-top: 8%; /* 預留上方空間 */
+        }
+
+        /* 清除浮動防止容器塌陷 */
+        #bingoArea::after {
+            content: "";
+            display: table;
+            clear: both;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="bingoContent" class="container" style="margin-top: 2%;">
+        <div class="row" style="border: solid 1px red; min-height: 600px;">
+
+            <div id="bingoArea" class="col-8 col-sm-9" style="border-right: solid 1px red;">
+                <div v-for="(item, index) in numList" :key="index" class="bingoBall" title="點一下刪除我" @click="removeBall(index)">
+                    <span v-if="lastBall == item">{{ displayNumber01 }}</span>
+                    <span v-else>{{ item }}</span>
+                </div>
+            </div>
+
+            <div id="bingoSetting" class="col-4 col-sm-3">
+                <div id="controlBlock" class="mt-4 px-2 text-start">
+                    
+                    <div id="gameSetting">
+                        <div class="input-group input-group-sm mt-2">
+                            <span class="input-group-text">範圍：1 ～ </span>
+                            <input type="number" v-model.number="nRange" class="form-control" min="1">
+                        </div>
+
+                        <div class="input-group input-group-sm mt-2">
+                            <span class="input-group-text">模式：</span>
+                            <select class="form-select" v-model="gameMode">
+                                <option value="0">手動輸入</option>
+                                <option value="1">自動輸入</option>
+                            </select>
+                        </div>
+
+                        <div class="input-group input-group-sm mt-2">
+                            <span class="input-group-text">停止方式：</span>
+                            <select class="form-select" v-model="stopMode">
+                                <option value="0">手動停止</option>
+                                <option value="1">自動停止</option>
+                            </select>
+                        </div>
+
+                        <div class="input-group input-group-sm mt-2">
+                            <span class="input-group-text">動畫長度：</span>
+                            <select class="form-select" v-model="animDuration">
+                                <option value="1">1秒</option>
+                                <option value="2">2秒</option>
+                                <option value="3">3秒</option>
+                                <option value="4">4秒</option>
+                                <option value="5">5秒</option>
+                            </select>
+                        </div>
+
+                        <div class="mt-2">
+                            <button class="btn btn-success btn-sm w-100" @click="startGame">確定開始</button>
+                        </div>
+
+                        <hr>
+
+                        <div v-if="gameMode == '0'" class="mt-2">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text">號碼：</span>
+                                <input type="number" v-model.number="inputNum" class="form-control" @keyup.enter="addManualBall">
+                                <button class="btn btn-warning btn-sm text-white" @click="addManualBall">輸入</button>
+                            </div>
+                        </div>
+
+                        <div v-if="gameMode == '1'" class="mt-2 text-center">
+                            <button class="btn btn-info btn-sm text-white w-100 mb-1" @click="drawBall" :disabled="isRolling">產生彩球</button>
+                            <button class="btn btn-danger btn-sm w-100" @click="stopRolling" :disabled="!isRolling || stopMode == '1'">停止搖彩</button>
+                        </div>
+
+                        <div class="mt-3 bg-light p-2 border small">
+                            目前球數：<span class="fw-bold">{{ ballCount }}</span><br>
+                            預計球數：<span class="fw-bold">{{ nRange }}</span>
+                        </div>
+
+                        <div class="mt-2">
+                            <button class="btn btn-primary btn-sm w-100" @click="resetGame">開新遊戲</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    numList: [],          // 155頁
+                    lastBall: null,       // 155頁
+                    displayNumber01: '',  // 155頁
+                    nRange: 75,           // 155頁
+                    gameMode: '1',        // 155頁
+                    stopMode: '1',        // 155頁
+                    animDuration: '2',    // 155頁
+                    inputNum: null,       // 155頁
+                    isRolling: false,     // 168頁
+                    timer: null           // 172頁
+                }
+            },
+            computed: {
+                ballCount() {
+                    return this.numList.length;
+                }
+            },
+            methods: {
+                startGame() { alert('Bingo 遊戲設定完成！'); },
+
+                // 自動搖彩邏輯 (168-177頁)
+                drawBall() {
+                    if (this.isRolling) return;
+                    if (this.numList.length >= this.nRange) {
+                        alert("彩球已全數開完！");
+                        return;
+                    }
+
+                    this.isRolling = true;
+                    // 數字跳動動畫 (172頁)
+                    this.timer = setInterval(() => {
+                        this.displayNumber01 = Math.floor(Math.random() * this.nRange) + 1;
+                    }, 50);
+
+                    // 判斷自動停止 (175頁)
+                    if (this.stopMode === '1') {
+                        setTimeout(() => {
+                            this.stopRolling();
+                        }, this.animDuration * 1000);
+                    }
+                },
+
+                // 停止搖彩 (177頁)
+                stopRolling() {
+                    if (this.timer) {
+                        clearInterval(this.timer);
+                        this.timer = null;
+                    }
+
+                    let finalNum;
+                    do {
+                        finalNum = Math.floor(Math.random() * this.nRange) + 1;
+                    } while (this.numList.includes(finalNum));
+
+                    this.numList.push(finalNum);
+                    this.lastBall = finalNum;
+                    this.displayNumber01 = finalNum;
+                    this.isRolling = false;
+                },
+
+                // 手動輸入 (162頁)
+                addManualBall() {
+                    if (!this.inputNum || this.inputNum < 1 || this.inputNum > this.nRange) {
+                        alert("請輸入範圍內的有效號碼");
+                        return;
+                    }
+                    if (this.numList.includes(this.inputNum)) {
+                        alert("號碼重複！");
+                    } else {
+                        this.numList.push(this.inputNum);
+                        this.lastBall = this.inputNum;
+                        this.displayNumber01 = this.inputNum;
+                        this.inputNum = null;
+                    }
+                },
+
+                // 刪除彩球功能 (181-187頁)
+                removeBall(index) {
+                    if (confirm("確定刪除這顆彩球？")) {
+                        // 如果刪除的是最新的一顆，重設 lastBall 以免顯示動畫 (185頁)
+                        if (this.numList[index] === this.lastBall) {
+                            this.lastBall = null;
+                        }
+                        this.numList.splice(index, 1);
+                    }
+                },
+
+                // 重新開始 (160頁)
+                resetGame() {
+                    if (confirm("確定清除所有資料重新開始？")) {
+                        this.numList = [];
+                        this.lastBall = null;
+                        this.displayNumber01 = '';
+                        this.isRolling = false;
+                        if (this.timer) clearInterval(this.timer);
+                    }
+                }
+            }
+        }).mount('#bingoContent');
+    </script>
+</body>
+</html>

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="utf-8">
+    <title>東西方命運對決：8號球 vs 擲筊</title>
+    <script src="https://unpkg.com/vue@3"></script>
+    <style>
+        body {
+            background: #f0f2f5;
+            font-family: sans-serif;
+            text-align: center;
+        }
+
+        .container {
+            display: flex;
+            justify-content: space-around;
+            padding: 50px;
+            flex-wrap: wrap;
+        }
+
+        /* --- 8號球樣式 --- */
+        .eight-ball {
+            width: 200px;
+            height: 200px;
+            background: #000;
+            border-radius: 50%;
+            position: relative;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset -20px -20px 50px rgba(255, 255, 255, 0.2);
+            transition: 0.1s;
+        }
+
+        .eight-ball:active {
+            transform: scale(0.95) rotate(5deg);
+        }
+
+        /* 放大白色視窗與內部結構 */
+        .white-circle {
+            width: 120px;
+            /* 稍微放大 */
+            height: 120px;
+            background: #000;
+            /* 背景改深色才有神祕感 */
+            border: 8px solid #222;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 1);
+        }
+
+        /* 調整三角形背景 */
+        .answer-box {
+            width: 0;
+            height: 0;
+            border-left: 55px solid transparent;
+            /* 加大寬度 */
+            border-right: 55px solid transparent;
+            border-bottom: 95px solid #2e3192;
+            /* 加度高度 */
+            position: relative;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* 核心優化：文字內容區 */
+        .answer-text {
+            position: absolute;
+            top: 35px;
+            /* 調整垂直位置 */
+            width: 60px;
+            /* 限制寬度強制換行 */
+            color: #b3d4ff;
+            /* 螢光藍色更有科技感 */
+            font-size: 11px;
+            /* 稍微縮小字級 */
+            line-height: 1.1;
+            font-weight: bold;
+            text-align: center;
+            word-break: break-word;
+            /* 強制斷詞 */
+            text-shadow: 0 0 5px rgba(0, 0, 255, 0.5);
+            line-height: 1.2;
+            /* 增加行高，讓三個單字垂直疊放 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 60px;
+            /* 確保在三角形中心 */
+        }
+
+        /* 動畫效果：讓答案浮現 */
+        .fade-in {
+            animation: fadeIn 1.5s;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        /* --- 擲筊樣式 --- */
+        .pue-container {
+            cursor: pointer;
+            min-width: 200px;
+        }
+
+        .pue-pair {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin: 50px;
+        }
+
+        .pue {
+            width: 80px;
+            height: 40px;
+            background: #c00;
+            border: 2px solid #800;
+            /* 初始狀態：一凸一平（聖筊樣式） */
+            transition: 0.3s;
+        }
+
+        /* 凸面：圓角大 */
+        .convex {
+            border-radius: 80px 80px 10px 10px;
+            box-shadow: inset 0 5px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        /* 平面：圓角小 */
+        .flat {
+            border-radius: 10px 10px 80px 80px;
+            background: #e60000;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>東西方命運對決：8號球 vs 擲筊</h1>
+
+    <h3>點擊測試你的運氣</h3>
+
+    <div id="app" class="container">
+
+        <div class="eight-ball-wrap">
+            <h3>Magic 8 Ball</h3>
+            <div class="eight-ball" @click="shakeBall">
+                <div class="white-circle">
+                    <div v-if="!isShaking" class="answer-box fade-in">
+                        <div class="answer-text">{{ ballAnswer }}</div>
+                    </div>
+                    <div v-else style="color: white; font-size: 40px; font-weight: bold;">8</div>
+                </div>
+            </div>
+            <p>點擊詢問</p>
+        </div>
+
+        <div class="pue-container" @click="throwPue">
+            <h3>擲筊 (Pu̍ah-pue)</h3>
+            <div class="pue-pair">
+                <div :class="['pue', pue01 ? 'convex' : 'flat']"></div>
+                <div :class="['pue', pue02 ? 'convex' : 'flat']"></div>
+            </div>
+            <h2 :style="{ color: pueColor }">{{ pueResult }}</h2>
+            <p style="background-color: #c00;color:antiquewhite; border-radius: 50px;">請祈求</p>點擊後須待一秒才可再擲
+        </div>
+
+    </div>
+
+    <script>
+        Vue.createApp({
+            data() {
+                return {
+                    // 8號球資料
+                    ballAnswers: [
+                        // "肯定的", "看來是的", "再問一次", "現在不說", "我的答案不", "機率不高"
+                        "It is certain", "Without a doubt", "You may rely on it",
+                        "Signs point to yes", "Ask again later", "Cannot predict now",
+                        "Don't count on it", "My reply is no", "Outlook not so good",
+                        "Ask the Chicken!"
+                    ],
+                    ballAnswer: "Ask then Click",
+                    isShaking: false,
+
+                    // 擲筊資料 (true 代表凸 convex, false 代表平 flat)
+                    pue01: true,
+                    pue02: false,
+                    pueResult: "心誠則靈",
+                    pueColor: "#000"
+                }
+            },
+            methods: {
+                shakeBall() {
+                    this.isShaking = true;
+                    setTimeout(() => {
+                        const idx = Math.floor(Math.random() * this.ballAnswers.length);
+                        this.ballAnswer = this.ballAnswers[idx];
+                        this.isShaking = false;
+                    }, 500);
+                },
+                throwPue() {
+                    // 隨機產生正反
+                    this.pue01 = Math.random() > 0.5;
+                    this.pue02 = Math.random() > 0.5;
+
+                    // 判斷結果
+                    if (this.pue01 !== this.pue02) {
+                        this.pueResult = "【聖筊】(可行)";
+                        this.pueColor = "#c00";
+                    } else if (this.pue01 === false && this.pue02 === false) {
+                        this.pueResult = "【笑筊】(再問一次)";
+                        this.pueColor = "#f90";
+                    } else {
+                        this.pueResult = "【哭筊】(不行)";
+                        this.pueColor = "#333";
+                    }
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+
+</html>
